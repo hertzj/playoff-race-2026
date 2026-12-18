@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playoff race tracker</title>
+<meta name="claude:search" content="A live tracker for a three-week fantasy football playoff race pulled from a Sleeper league. Four teams carry cumulative points across weeks 15 to 17, the lowest is cut after each of the first two weeks, and the highest three-week total wins. Looks like a scoreboard on a football field with stacked bars per team.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--field:#0e4a2f;--field2:#0a3923;--chalk:#f4f7f2;--acc:#ff6a2b;
+--bg:light-dark(#ffffff,#0b1510);--ink:light-dark(#121a15,#e8efe9);--mute:light-dark(#5b6b61,#93a69a);
+--line:light-dark(#e2e8e3,#1f2e25);--card:light-dark(#f5f8f5,#111e17);
+--w1:#cfe8d6;--w2:#7fc79a;--w3:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num,.big{font-family:"Barlow Condensed",Inter,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* hero / field */
+.hero{background:var(--field);color:var(--chalk);
+ background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.07) calc(10% - 1px) 10%);
+ padding:28px 0 36px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+.league{font-weight:600;opacity:.85}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 0 var(--acc);animation:p 1.8s infinite}
+.dot.off{background:#9fb8a8;animation:none}
+@keyframes p{70%{box-shadow:0 0 0 10px transparent}}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:14px 0 6px;font-weight:800}
+.sub{font-size:17px;max-width:70ch;opacity:.92;margin:0 0 24px}
+.lanes{display:grid;gap:12px}
+.lane{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 88px;gap:14px;align-items:center;
+ padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.08)}
+.lane.danger{border-color:var(--acc);background:rgba(255,106,43,.14)}
+.lane.out{opacity:.5}
+.lane.champ{border-color:#fff;background:rgba(255,255,255,.12)}
+.who{display:flex;gap:10px;align-items:center}
+.av{width:38px;height:38px;border-radius:50%;flex:none;background:var(--chalk);color:var(--field);display:grid;place-items:center;font-weight:700;font-size:14px;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.nm{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:13px;opacity:.8}
+.bar{height:30px;border-radius:6px;background:rgba(255,255,255,.08);display:flex;overflow:hidden}
+.seg{height:100%;transition:width .6s}
+.seg.s1{background:var(--w1)}.seg.s2{background:var(--w2)}.seg.s3{background:var(--w3)}
+.seg.live{background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.12) 6px 12px)}
+.tot{text-align:right}
+.tot .num{font-size:30px;font-weight:700;line-height:1}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:rgba(255,255,255,.15)}
+.pill.acc{background:var(--acc);color:#1a0d05}
+.pill.gold{background:#fff;color:var(--field)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:16px;font-size:13px;opacity:.85}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media(max-width:640px){.lane{grid-template-columns:minmax(0,1fr) auto}.lane .bar{grid-column:1/-1;grid-row:2}}
+
+/* stages */
+section{padding:36px 0}
+h2{font-size:30px;line-height:1.1;margin:0 0 16px;font-weight:700}
+.stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.stages{grid-template-columns:minmax(0,1fr)}}
+.st{border-radius:12px;padding:18px;background:var(--card);border:1px solid var(--line)}
+.st.now{border:2px solid var(--acc)}
+.st h3{margin:0;font-size:15px;font-weight:600;color:var(--mute)}
+.st .big{font-size:28px;font-weight:700;line-height:1.1;margin:4px 0 8px}
+.st p{margin:0;font-size:15px}
+.st .res{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.st .res b{color:var(--acc)}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;font-weight:600;color:var(--mute)}
+td.lv{color:var(--acc);font-weight:600}
+tr.out td{color:var(--mute)}
+tfoot td{font-size:13px;color:var(--mute);border:0;white-space:normal}
+td:not(:first-child),th{white-space:nowrap}
+@media(max-width:600px){th,td{padding:10px 6px;font-size:14px}th:nth-child(2),td:nth-child(2){display:none}}
+
+/* settings */
+details{border-top:1px solid var(--line);padding:20px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.form{display:grid;gap:14px;max-width:640px;margin-top:10px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hint{font-size:14px;color:var(--mute);margin:0}
+.note{font-size:13px;color:var(--mute)}
+.err{background:var(--acc);color:#1a0d05;padding:10px 14px;border-radius:8px;font-weight:600;margin-bottom:16px}
+footer{padding:24px 0 48px;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}.seg{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="wrap">
+  <div class="top"><span class="league" id="league">Loading league…</span><span class="live" id="live"><span class="dot off"></span>Connecting</span></div>
+  <h1 id="head">Playoff race</h1>
+  <p class="sub" id="sub">Pulling scores from Sleeper.</p>
+  <div id="msg"></div>
+  <div class="lanes" id="lanes"></div>
+  <div class="key" id="key"></div>
+ </div>
+</header>
+
+<main class="wrap">
+ <section>
+  <h2>Three weeks, two cuts</h2>
+  <div class="stages" id="stages"></div>
+ </section>
+
+ <section>
+  <h2>Week by week</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+ </section>
+
+ <details id="setup">
+  <summary>League settings</summary>
+  <form class="form" id="form">
+   <label>Sleeper league ID<input id="lid" inputmode="numeric" autocomplete="off" placeholder="e.g. 1048123456789012345"></label>
+   <p class="hint">It's the long number in your league's URL on sleeper.com, or under League settings in the app.</p>
+   <label>First playoff week<input id="wk" type="number" min="1" max="16" value="15"></label>
+   <div>
+    <p class="hint" style="margin-bottom:8px">The four playoff teams. By default it takes the top four by wins, then points for. Override here if your seeding works differently.</p>
+    <div class="picks" id="picks"></div>
+   </div>
+   <div class="row"><button type="submit">Load league</button><button type="button" id="copy">Copy share link</button><span class="note" id="copied"></span></div>
+  </form>
+ </details>
+</main>
+<footer class="wrap" id="foot"></footer>
+
+<script>
+{
+const API = 'https://api.sleeper.app/v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1 = n => (n == null ? '–' : (Math.round(n * 100) / 100).toFixed(2));
+
+// ---- config from URL (query or hash) + localStorage ----
+const qs = new URLSearchParams(location.search || location.hash.slice(1));
+let store = {};
+try { store = JSON.parse(localStorage.getItem('race-cfg') || '{}'); } catch (e) {}
+const cfg = {
+  league: qs.get('league') || store.league || '1336802561742639104',
+  start: +(qs.get('start') || store.start || 15),
+  teams: (qs.get('teams') || store.teams || '').split(',').filter(Boolean).map(Number)
+};
+const save = () => { try { localStorage.setItem('race-cfg', JSON.stringify({league: cfg.league, start: cfg.start, teams: cfg.teams.join(',')})); } catch (e) {} };
+
+let timer, data;
+
+// ---- sample data so the page shows something before a league ID is set ----
+const SAMPLE = {
+  sample: true,
+  league: {name: 'Sample league', season: '2026'},
+  state: {season: '2026', week: 16, season_type: 'regular'},
+  teams: [
+    {rid: 1, name: 'Gridiron Gang', seed: 1, rec: '11-3', scores: [131.42, 88.6, null]},
+    {rid: 2, name: 'Fourth and Long', seed: 2, rec: '10-4', scores: [118.9, 97.14, null]},
+    {rid: 3, name: 'Red Zone Regulars', seed: 3, rec: '9-5', scores: [142.06, 61.3, null]},
+    {rid: 4, name: 'Hail Mary Club', seed: 4, rec: '9-5', scores: [104.28, 0, null]}
+  ]
+};
+
+async function get(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`Sleeper returned ${r.status} for ${path}`);
+  return r.json();
+}
+
+async function load() {
+  if (!cfg.league) { data = SAMPLE; render(); return; }
+  try {
+    const [league, users, rosters, state] = await Promise.all([
+      get(`/league/${cfg.league}`), get(`/league/${cfg.league}/users`),
+      get(`/league/${cfg.league}/rosters`), get('/state/nfl')
+    ]);
+    if (!league) throw new Error('No league found with that ID.');
+    const weeks = [cfg.start, cfg.start + 1, cfg.start + 2];
+    const mus = await Promise.all(weeks.map(w => get(`/league/${cfg.league}/matchups/${w}`).catch(() => [])));
+    const byUser = Object.fromEntries(users.map(u => [u.user_id, u]));
+    const fpts = r => (r.settings?.fpts || 0) + (r.settings?.fpts_decimal || 0) / 100;
+    const ranked = [...rosters].sort((a, b) => (b.settings?.wins || 0) - (a.settings?.wins || 0) || fpts(b) - fpts(a));
+    const all = ranked.map((r, i) => {
+      const u = byUser[r.owner_id] || {};
+      const s = r.settings || {};
+      return {
+        rid: r.roster_id, rank: i + 1,
+        name: u.metadata?.team_name || u.display_name || `Team ${r.roster_id}`,
+        owner: u.display_name || '',
+        avatar: u.metadata?.avatar || (u.avatar ? `https://sleepercdn.com/avatars/thumbs/${u.avatar}` : ''),
+        rec: `${s.wins || 0}-${s.losses || 0}${s.ties ? '-' + s.ties : ''}`,
+        scores: mus.map(m => {
+          const e = (m || []).find(x => x.roster_id === r.roster_id);
+          if (!e) return null;
+          return e.custom_points != null ? e.custom_points : (e.points ?? 0);
+        })
+      };
+    });
+    const pickIds = cfg.teams.length === 4 ? cfg.teams : all.slice(0, 4).map(t => t.rid);
+    const teams = pickIds.map((id, i) => ({...all.find(t => t.rid === id), seed: i + 1})).filter(t => t.rid);
+    data = {league, state, teams, all};
+    $('msg').innerHTML = '';
+    render();
+  } catch (e) {
+    $('msg').innerHTML = `<div class="err">${esc(e.message)}. Check the league ID in League settings below.</div>`;
+    $('live').innerHTML = '<span class="dot off"></span>Not connected';
+  }
+  schedule();
+}
+
+// ---- race logic ----
+// phase per week: 'upcoming' | 'live' | 'final'
+function phases() {
+  const st = data.state, lg = data.league;
+  return [0, 1, 2].map(i => {
+    const w = cfg.start + i;
+    if (+st.season > +lg.season || st.season_type === 'post' || st.season_type === 'off' && +st.season >= +lg.season) return 'final';
+    if (st.week > w) return 'final';
+    if (st.week === w) return 'live';
+    return 'upcoming';
+  });
+}
+
+function race() {
+  const ph = phases();
+  const T = data.teams.map(t => ({...t, s: t.scores.map(v => v ?? 0), status: 'alive', danger: false, tie: false}));
+  const tot = (t, n) => t.s.slice(0, n).reduce((a, b) => a + b, 0);
+  const cuts = [];
+  // lowest of `pool` by cumulative total through week n; ties go against the lower seed (bigger seed number), per league rules
+  const lowest = (pool, n) => {
+    const sorted = [...pool].sort((a, b) => tot(a, n) - tot(b, n) || b.seed - a.seed);
+    const tie = sorted.length > 1 && Math.abs(tot(sorted[0], n) - tot(sorted[1], n)) < 0.005;
+    return {t: sorted[0], tie, gap: sorted.length > 1 ? tot(sorted[1], n) - tot(sorted[0], n) : 0};
+  };
+  let pool = [...T];
+  for (let i = 0; i < 2; i++) {
+    if (ph[i] === 'upcoming') break;
+    const n = i + 1, c = lowest(pool, n);
+    cuts.push({week: i, team: c.t, final: ph[i] === 'final', tie: c.tie, gap: c.gap});
+    if (ph[i] === 'final') { c.t.status = 'out' + n; pool = pool.filter(t => t !== c.t); }
+    else { c.t.danger = true; break; }
+  }
+  let champ = null;
+  if (pool.length === 2 && ph[2] !== 'upcoming') {
+    const [a, b] = [...pool].sort((x, y) => tot(y, 3) - tot(x, 3) || x.seed - y.seed);
+    champ = {team: a, other: b, final: ph[2] === 'final', tie: Math.abs(tot(a, 3) - tot(b, 3)) < 0.005, gap: tot(a, 3) - tot(b, 3)};
+    if (champ.final) { a.status = 'champ'; b.status = 'runnerup'; } else b.danger = true;
+  }
+  const cur = ph.indexOf('live') >= 0 ? ph.indexOf('live') : (ph.lastIndexOf('final'));
+  return {T, ph, cuts, champ, pool, tot, cur};
+}
+
+// ---- render ----
+function render() {
+  const R = race(), {T, ph, cuts, champ, pool, tot} = R;
+  const wk = i => `Week ${cfg.start + i}`;
+  const live = ph.includes('live');
+  $('league').textContent = `${data.league.name} · ${data.league.season}${data.sample ? ' · sample data' : ''}`;
+  $('live').innerHTML = live ? '<span class="dot"></span>Live, updates every minute' : '<span class="dot off"></span>' + (ph[2] === 'final' ? 'Final' : 'Between weeks');
+
+  // headline
+  const lastIdx = Math.max(0, R.cur);
+  const n = lastIdx + 1;
+  const lead = [...(pool.length ? pool : T)].sort((a, b) => tot(b, n) - tot(a, n))[0];
+  let head, sub;
+  if (ph[0] === 'upcoming') { head = 'Four teams. Three weeks. One survives.'; sub = `The race starts ${wk(0)}. Lowest score that week is cut.`; }
+  else if (champ?.final) { head = `${champ.team.name} wins it all`; sub = `${f1(tot(champ.team, 3))} points over three weeks, ${f1(champ.gap)} ahead of ${champ.other.name}.`; }
+  else if (champ) { head = `${champ.team.name} leads the final`; sub = `Up ${f1(champ.gap)} on ${champ.other.name} through ${wk(2)}, three-week totals.`; }
+  else {
+    const c = cuts[cuts.length - 1];
+    if (c && !c.final) { head = `${c.team.name} is on the cut line`; sub = `${f1(c.gap)} points behind the next team in ${wk(c.week)}${c.week ? ', two-week totals' : ''}. ${lead.name} leads.`; }
+    else if (c) { head = `${c.team.name} is out`; sub = `Cut after ${wk(c.week)}. ${pool.length} teams carry their points into ${wk(c.week + 1)}.`; }
+    else { head = `${lead.name} leads`; sub = ''; }
+  }
+  cuts.filter(c => c.tie).forEach(c => sub += c.final ? ` The ${wk(c.week)} cut was a dead tie, so the higher seed advanced.` : ' Dead tie at the line right now: the higher seed would advance.');
+  if (champ?.tie) sub += champ.final ? ' The title was a dead tie, so the higher seed takes it.' : ' Dead tie right now: the higher seed would win.';
+  $('head').textContent = head;
+  $('sub').textContent = sub;
+
+  // lanes: alive first by total, then eliminated (latest cut first)
+  const order = [...T].sort((a, b) => {
+    const r = t => t.status === 'champ' ? 0 : t.status === 'runnerup' ? 1 : t.status === 'out2' ? 3 : t.status === 'out1' ? 4 : 2;
+    return r(a) - r(b) || tot(b, 3) - tot(a, 3);
+  });
+  const max = Math.max(1, ...T.map(t => tot(t, 3)));
+  $('lanes').innerHTML = order.map(t => {
+    const ini = t.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const segs = t.s.map((v, i) => ph[i] === 'upcoming' || (t.status === 'out1' && i > 0) || (t.status === 'out2' && i > 1) ? '' :
+      `<div class="seg s${i + 1}${ph[i] === 'live' ? ' live' : ''}" style="width:${v / max * 100}%" title="${wk(i)}: ${f1(v)}"></div>`).join('');
+    const tag = t.status === 'champ' ? '<span class="pill gold">Champion</span>' : t.status === 'runnerup' ? '<span class="pill">Runner-up</span>' :
+      t.status === 'out1' ? `<span class="pill">Out after ${wk(0)}</span>` : t.status === 'out2' ? `<span class="pill">Out after ${wk(1)}</span>` :
+      t.danger ? '<span class="pill acc">On the cut line</span>' : '';
+    return `<div class="lane ${t.status.startsWith('out') ? 'out' : ''} ${t.danger ? 'danger' : ''} ${t.status === 'champ' ? 'champ' : ''}">
+      <div class="who"><div class="av">${t.avatar ? `<img src="${esc(t.avatar)}" alt="" onerror="this.parentNode.textContent='${esc(ini)}'">` : esc(ini)}</div>
+       <div><div class="nm">${esc(t.name)}</div><div class="meta">Seed ${t.seed} · ${esc(t.rec)} ${tag}</div></div></div>
+      <div class="bar">${segs}</div>
+      <div class="tot"><div class="num">${f1(t.status === 'out1' ? t.s[0] : t.status === 'out2' ? tot(t, 2) : tot(t, 3))}</div></div>
+     </div>`;
+  }).join('');
+  $('key').innerHTML = [0, 1, 2].map(i => `<span><i style="background:var(--w${i + 1})"></i>${wk(i)}</span>`).join('') + (live ? '<span>Striped = in progress</span>' : '');
+
+  // stages
+  const rules = ['Lowest single-week score is cut', 'Lowest two-week total is cut', 'Highest three-week total wins'];
+  const titles = ['4 → 3', '3 → 2', 'Championship'];
+  $('stages').innerHTML = [0, 1, 2].map(i => {
+    const c = cuts.find(x => x.week === i);
+    let res = '';
+    if (i < 2 && c) res = c.final ? `<b>${esc(c.team.name)}</b> eliminated, ${f1(tot(c.team, i + 1))} pts` : `<b>${esc(c.team.name)}</b> currently lowest, ${f1(c.gap)} back`;
+    if (i === 2 && champ) res = champ.final ? `<b>${esc(champ.team.name)}</b> wins by ${f1(champ.gap)}` : `<b>${esc(champ.team.name)}</b> leads by ${f1(champ.gap)}`;
+    const lbl = {final: 'Final', live: 'Live', upcoming: 'Upcoming'}[ph[i]];
+    return `<div class="st ${ph[i] === 'live' ? 'now' : ''}"><h3>${wk(i)} · ${lbl}</h3><div class="big">${titles[i]}</div><p>${rules[i]}</p>${res ? `<div class="res">${res}</div>` : ''}</div>`;
+  }).join('');
+
+  // table
+  $('tbl').innerHTML = `<thead><tr><th>Team</th><th>Seed</th>${[0, 1, 2].map(i => `<th>Wk ${cfg.start + i}</th>`).join('')}<th>Total</th></tr></thead><tbody>` +
+    order.map(t => {
+      const cells = t.s.map((v, i) => {
+        const gone = (t.status === 'out1' && i > 0) || (t.status === 'out2' && i > 1);
+        return `<td class="${ph[i] === 'live' && !gone ? 'lv' : ''}">${ph[i] === 'upcoming' || gone ? '–' : f1(v)}</td>`;
+      }).join('');
+      const total = t.status === 'out1' ? t.s[0] : t.status === 'out2' ? tot(t, 2) : tot(t, 3);
+      return `<tr class="${t.status.startsWith('out') ? 'out' : ''}"><td>${esc(t.name)}</td><td>${t.seed}</td>${cells}<td><b>${f1(total)}</b></td></tr>`;
+    }).join('') + `</tbody><tfoot><tr><td colspan="6">Orange = week in progress. Scores use Sleeper's matchup points, including any commissioner score override.</td></tr></tfoot>`;
+
+  // settings
+  $('lid').value = cfg.league; $('wk').value = cfg.start;
+  const opts = data.all || data.teams;
+  const cur = data.teams.map(t => t.rid);
+  $('picks').innerHTML = [0, 1, 2, 3].map(i => `<label>Seed ${i + 1}<select id="p${i}">${opts.map(t => `<option value="${t.rid}" ${cur[i] === t.rid ? 'selected' : ''}>${esc(t.name)}${t.rank ? ' (#' + t.rank + ')' : ''}</option>`).join('')}</select></label>`).join('');
+  $('foot').textContent = `Last updated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}. Data from the public Sleeper API. Sleeper's own ranking can differ from wins then points (divisions, custom tiebreakers), so check the seeds in League settings.`;
+}
+
+function schedule() {
+  clearTimeout(timer);
+  const live = data && !data.sample && phases().includes('live');
+  timer = setTimeout(load, live ? 60000 : 600000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg.league) load(); });
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const newLeague = $('lid').value.trim();
+  const picks = [0, 1, 2, 3].map(i => +($('p' + i)?.value || 0));
+  cfg.teams = newLeague !== cfg.league || new Set(picks).size < 4 ? [] : picks;
+  cfg.league = newLeague; cfg.start = +$('wk').value || 15;
+  save(); load();
+});
+$('copy').addEventListener('click', async () => {
+  const u = new URL(location.href); u.hash = '';
+  u.search = new URLSearchParams({league: cfg.league, start: cfg.start, ...(cfg.teams.length === 4 ? {teams: cfg.teams.join(',')} : {})});
+  try { await navigator.clipboard.writeText(u.toString()); $('copied').textContent = 'Copied'; } catch (e) { $('copied').textContent = u.toString(); }
+});
+
+if (!cfg.league) $('setup').open = true;
+load();
+}
+</script>
+</body>
+</html>
